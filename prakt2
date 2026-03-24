@@ -1,0 +1,286 @@
+"""
+ТРАНСПОРТНАЯ ЗАДАЧА - МЕТОД ПОТЕНЦИАЛОВ
+Вариант 22
+"""
+
+
+def print_table(X, cost, supply, demand, title="Таблица", real_rows=None, real_cols=None):
+    """Вывод таблицы перевозок"""
+    if real_rows is None:
+        real_rows = len(supply)
+    if real_cols is None:
+        real_cols = len(demand)
+
+    print(f"\n{title}")
+    print("┌─────" + "┬───────" * len(demand) + "┬───────┐")
+    print("│     ", end="")
+    for j in range(len(demand)):
+        print(f"│  b{j+1:2}  ", end="")
+    print("│ Запасы│")
+    print("├─────" + "┼───────" * len(demand) + "┼───────┤")
+
+    for i in range(len(supply)):
+        print(f"│ a{i+1:2} ", end="")
+        for j in range(len(demand)):
+            if X[i][j] > 0:
+                print(f"│{X[i][j]:3}({cost[i][j]:2}) ", end="")
+            else:
+                print(f"│  ·({cost[i][j]:2}) ", end="")
+        print(f"│ {supply[i]:5} │")
+
+        if i < len(supply) - 1:
+            print("├─────" + "┼───────" * len(demand) + "┼───────┤")
+
+    print("├─────" + "┼───────" * len(demand) + "┼───────┤")
+    print("│ Спрос", end="")
+    for j in range(len(demand)):
+        print(f"│ {demand[j]:5} ", end="")
+    print("│       │")
+    print("└─────" + "┴───────" * len(demand) + "┴───────┘")
+
+
+
+
+def total_real_cost(X, cost, real_rows, real_cols):
+    """Общая стоимость ТОЛЬКО реальных перевозок"""
+    total = 0
+    for i in range(real_rows):
+        for j in range(real_cols):
+            total += X[i][j] * cost[i][j]
+    return total
+
+
+def check_balance(supply, demand, cost):
+    """Балансировка задачи"""
+    total_supply = sum(supply)
+    total_demand = sum(demand)
+
+    print(f"\nПроверка баланса:")
+    print(f"Сумма запасов: {total_supply}")
+    print(f"Сумма спроса: {total_demand}")
+
+    if total_supply == total_demand:
+        print("Задача закрытая")
+        return supply, demand, cost
+    elif total_supply < total_demand:
+        fake = total_demand - total_supply
+        supply.append(fake)
+        cost.append([0] * len(demand))
+        print(f"Добавлен фиктивный поставщик с запасом {fake}")
+        return supply, demand, cost
+    else:
+        fake = total_supply - total_demand
+        demand.append(fake)
+        for row in cost:
+            row.append(9)  # Фиктивный потребитель со стоимостью 9
+        print(f"Добавлен фиктивный потребитель со спросом {fake} (стоимость 9)")
+        return supply, demand, cost
+
+
+def north_west(supply, demand, cost):
+    """Метод северо-западного угла"""
+    print("\n" + "="*60)
+    print("МЕТОД СЕВЕРО-ЗАПАДНОГО УГЛА")
+    print("="*60)
+
+    m, n = len(supply), len(demand)
+    s, d = supply[:], demand[:]
+    X = [[0] * n for _ in range(m)]
+    basis = []
+
+    i = j = 0
+    while i < m and j < n:
+        amount = min(s[i], d[j])
+        X[i][j] = amount
+        if amount > 0:
+            basis.append((i, j))
+
+        s[i] -= amount
+        d[j] -= amount
+
+        if s[i] == 0:
+            i += 1
+        if d[j] == 0:
+            j += 1
+
+    return X, basis
+
+
+def min_cost_method(supply, demand, cost):
+    """Метод минимальной стоимости"""
+    print("\n" + "="*60)
+    print("МЕТОД МИНИМАЛЬНОЙ СТОИМОСТИ")
+    print("="*60)
+
+    m, n = len(supply), len(demand)
+    s, d = supply[:], demand[:]
+    X = [[0] * n for _ in range(m)]
+    basis = []
+
+    cells = [(cost[i][j], i, j) for i in range(m) for j in range(n)]
+    cells.sort()
+
+    for c, i, j in cells:
+        if s[i] > 0 and d[j] > 0:
+            amount = min(s[i], d[j])
+            if amount > 0:
+                X[i][j] = amount
+                basis.append((i, j))
+                s[i] -= amount
+                d[j] -= amount
+
+    return X, basis
+
+
+def calculate_potentials(X, cost, basis, m, n):
+    """Расчет потенциалов"""
+    u = [None] * m
+    v = [None] * n
+    u[0] = 0
+
+    changed = True
+    while changed:
+        changed = False
+        for i, j in basis:
+            if u[i] is not None and v[j] is None:
+                v[j] = cost[i][j] - u[i]
+                changed = True
+            elif u[i] is None and v[j] is not None:
+                u[i] = cost[i][j] - v[j]
+                changed = True
+
+    return u, v
+
+
+def potential_method_once(X, basis, cost, supply, demand, real_rows, real_cols):
+    """Метод потенциалов - одна проверка"""
+    print("\n" + "="*60)
+    print("МЕТОД ПОТЕНЦИАЛОВ")
+    print("="*60)
+
+    m, n = len(supply), len(demand)
+
+    print(f"\nТекущая стоимость: {total_real_cost(X, cost, real_rows, real_cols)}")
+
+    # Расчет потенциалов
+    u, v = calculate_potentials(X, cost, basis, m, n)
+    print("\nПотенциалы:")
+    print("u =", [f"{ui:.2f}" if ui is not None else "None" for ui in u])
+    print("v =", [f"{vj:.2f}" if vj is not None else "None" for vj in v])
+
+    # Поиск отрицательной оценки
+    print("\nОценки свободных клеток:")
+    has_negative = False
+    in_i, in_j = -1, -1
+    min_delta = 0
+
+    for i in range(m):
+        for j in range(n):
+            if (i, j) in basis:
+                continue
+            if u[i] is not None and v[j] is not None:
+                delta = cost[i][j] - u[i] - v[j]
+                if delta < -1e-10:
+                    print(f"Δ({i+1},{j+1}) = {delta:6.2f} *")
+                    has_negative = True
+                    if delta < min_delta:
+                        min_delta = delta
+                        in_i, in_j = i, j
+                else:
+                    print(f"Δ({i+1},{j+1}) = {delta:6.2f}")
+
+    if not has_negative:
+        print("\n Все оценки неотрицательны - план оптимален!")
+        return X, basis, 0
+
+    # Выполняем одну итерацию
+    print(f"\n Есть отрицательная оценка. ")
+    print(f"Вводим клетку ({in_i+1},{in_j+1}) с оценкой {min_delta:.2f}")
+
+def main():
+    # Исходные данные
+    real_supply = [125, 200, 80, 195, 130]
+    real_demand = [270, 85, 355, 80, 210]
+    real_cost = [
+        [7, 6, 4, 3, 9],
+        [3, 8, 5, 4, 7],
+        [2, 3, 7, 2, 3],
+        [4, 5, 2, 3, 5],
+        [5, 7, 3, 9, 2]
+    ]
+
+    print("="*70)
+    print("ТРАНСПОРТНАЯ ЗАДАЧА - ВАРИАНТ 22")
+    print("="*70)
+
+    # Балансировка
+    supply, demand, cost = check_balance(
+        real_supply[:], real_demand[:],
+        [row[:] for row in real_cost]
+    )
+
+    real_rows = len(real_supply)
+    real_cols = len(real_demand)
+
+    # Получаем опорные планы
+    X_nw, basis_nw = north_west(supply[:], demand[:], cost)
+    cost_nw = total_real_cost(X_nw, cost, real_rows, real_cols)
+
+    X_min, basis_min = min_cost_method(supply[:], demand[:], cost)
+    cost_min = total_real_cost(X_min, cost, real_rows, real_cols)
+
+    # Выводим оба плана
+    print_table(X_nw, cost, supply, demand, "ОПОРНЫЙ ПЛАН 1: СЕВЕРО-ЗАПАДНЫЙ УГОЛ", real_rows, real_cols)
+    print(f"Стоимость: {cost_nw}")
+
+    print_table(X_min, cost, supply, demand, "ОПОРНЫЙ ПЛАН 2: МЕТОД МИНИМАЛЬНОЙ СТОИМОСТИ", real_rows, real_cols)
+    print(f"Стоимость: {cost_min}")
+
+    # Сравниваем
+    print("\n" + "="*60)
+    print("СРАВНЕНИЕ ОПОРНЫХ ПЛАНОВ")
+    print("="*60)
+    print(f"Северо-западный угол: {cost_nw}")
+    print(f"Минимальная стоимость: {cost_min}")
+
+    if cost_nw <= cost_min:
+        print(f"\n✅ Наименьший результат: северо-западный угол ({cost_nw})")
+        best_X, best_basis = X_nw, basis_nw
+        best_name = "северо-западный угол"
+        best_cost = cost_nw
+    else:
+        print(f"\n✅ Наименьший результат: метод минимальной стоимости ({cost_min})")
+        best_X, best_basis = X_min, basis_min
+        best_name = "метод минимальной стоимости"
+        best_cost = cost_min
+
+
+    print(f"\nВыполняется ОДНА проверка метода потенциалов для плана ({best_name})")
+
+    X_opt, basis_opt, iterations = potential_method_once(
+        [row[:] for row in best_X],
+        best_basis[:],
+        cost, supply, demand,
+        real_rows, real_cols
+    )
+
+    cost_opt = total_real_cost(X_opt, cost, real_rows, real_cols)
+
+    # Итог
+    print("\n" + "="*70)
+    print("ИТОГ")
+    print("="*70)
+    print(f"Лучший опорный план ({best_name}): {best_cost}")
+
+    if iterations > 0:
+        print(f"После одной итерации метода потенциалов: {cost_opt}")
+        print(f"Улучшение: {best_cost - cost_opt}")
+    else:
+        print(f"План оптимален, улучшений не требуется")
+
+    print_table(X_opt, cost, supply, demand, "ФИНАЛЬНЫЙ ПЛАН", real_rows, real_cols)
+    print(f"ИТОГОВАЯ СТОИМОСТЬ: {cost_opt}")
+
+
+if __name__ == "__main__":
+    main()
