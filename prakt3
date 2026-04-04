@@ -1,0 +1,46 @@
+import itertools
+
+matrix = [
+    [16, 17, 18, 19, 0, 9],
+    [13, 14, 17, 18, 0, 3],
+    [4,  8,  11, 13, 16, 8],
+    [9,  10, 11, 12, 19, 0],
+    [2,  3,  6,  7,  8,  9],
+    [13, 14, 16, 17, 18, 0]
+]
+
+n = len(matrix)
+best_cost = float('inf')
+best_assignment = None
+
+# Перебираем все перестановки столбцов
+for perm in itertools.permutations(range(n)):
+    cost = 0
+    for i, j in enumerate(perm):
+        cost += matrix[i][j]
+    if cost < best_cost:
+        best_cost = cost
+        best_assignment = perm
+
+print("Минимальная стоимость (полный перебор):", best_cost)
+print("Назначения (строка -> столбец):", best_assignment)
+
+# Двоичная матрица
+binary = [[0]*n for _ in range(n)]
+for i, j in enumerate(best_assignment):
+    binary[i][j] = 1
+
+print("\nДвоичная матрица:")
+for row in binary:
+    print(' '.join(map(str, row)))
+
+    # 3. исходная матрица с выделением выбранных элементов (для наглядности)
+print("\nИсходная матрица с выделенными назначениями [число]:")
+for i in range(n):
+    row_str = []
+    for j in range(n):
+        if j == best_assignment[i]:
+            row_str.append(f"[{matrix[i][j]}]")
+        else:
+            row_str.append(str(matrix[i][j]))
+    print(' '.join(row_str))
